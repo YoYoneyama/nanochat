@@ -24,6 +24,80 @@ tasks/      … 「教材」  : ファインチューニング/評価/強化学�
 
 ---
 
+## ファイル構成
+
+リポジトリ全体のディレクトリツリーは以下の通りです（`uv.lock` などの自明なファイルは省略）。本ドキュメントで詳しく扱う 3 フォルダ（`nanochat/` / `scripts/` / `tasks/`）には ★ を付けています。
+
+```
+.
+├── README.md                       # README（英語・正本）
+├── README.ja.md                    # README の日本語訳
+├── pyproject.toml                  # 依存関係/プロジェクト設定（uv 管理）
+├── docs/
+│   └── ja/                         # 日本語ドキュメント
+│       ├── folder-structure.md         # 本ファイル（フォルダ/ファイルの役割）
+│       └── tokenizer-and-dataloader.md # トークナイザー & データローダーの実装解説
+├── nanochat/                       # ★ コアライブラリ（部品）
+│   ├── __init__.py                 # 空（パッケージ化のため）
+│   ├── gpt.py                      # GPT トランスフォーマー本体（nn.Module）
+│   ├── tokenizer.py                # GPT-4 スタイル BPE トークナイザー
+│   ├── dataset.py                  # 事前学習データ（parquet）の取得/読み込み
+│   ├── dataloader.py               # トークン化を行う分散データローダー
+│   ├── engine.py                   # KV キャッシュによる効率的な推論エンジン
+│   ├── optim.py                    # AdamW + Muon 混合オプティマイザ
+│   ├── common.py                   # 各種ユーティリティ（dtype 検出/分散初期化など）
+│   ├── checkpoint_manager.py       # チェックポイントの保存/読み込み
+│   ├── loss_eval.py                # bits per byte (bpb) 評価
+│   ├── core_eval.py                # CORE 指標の評価（DCLM 論文準拠）
+│   ├── execution.py                # LLM 生成 Python コードのサンドボックス実行
+│   ├── flash_attention.py          # Flash Attention の統一インターフェース
+│   ├── fp8.py                      # 最小限の FP8 学習サポート
+│   ├── report.py                   # 学習レポート（report.md）生成
+│   ├── ui.html                     # チャット用フロントエンド（HTML/CSS/JS）
+│   └── logo.svg                    # ロゴ
+├── scripts/                        # ★ 実行エントリポイント（手順）
+│   ├── tok_train.py                # トークナイザー: 学習
+│   ├── tok_eval.py                 # トークナイザー: 圧縮率の評価
+│   ├── base_train.py               # ベースモデル: 事前学習
+│   ├── base_eval.py                # ベースモデル: CORE/bpb/サンプル評価
+│   ├── chat_sft.py                 # チャット: SFT 学習
+│   ├── chat_rl.py                  # チャット: 強化学習（GRPO 風）
+│   ├── chat_eval.py                # チャット: タスク評価
+│   ├── chat_cli.py                 # チャット: CLI で対話
+│   └── chat_web.py                 # チャット: WebUI で対話
+├── tasks/                          # ★ タスク/データセット定義（教材）
+│   ├── common.py                   # 基底クラス Task / TaskMixture / TaskSequence
+│   ├── arc.py                      # ARC（多肢選択の科学問題）
+│   ├── mmlu.py                     # MMLU（幅広いトピックの 4 択）
+│   ├── gsm8k.py                    # GSM8K（小学校算数）
+│   ├── humaneval.py                # HumanEval（コーディング、名前は誤称）
+│   ├── smoltalk.py                 # SmolTalk（汎用会話データ）
+│   ├── spellingbee.py              # スペル/文字カウントのタスク
+│   └── customjson.py               # 任意の JSONL 会話から Task を作る
+├── runs/                           # エンドツーエンドの実行スクリプト
+│   ├── speedrun.sh                 # ~$100 で GPT-2 相当を学習する基準手順
+│   ├── miniseries.sh               # ミニシリーズ学習
+│   ├── scaling_laws.sh             # スケーリング則の実験
+│   └── runcpu.sh                   # CPU/MPS での小規模実行例
+├── dev/                            # 開発/分析用の補助スクリプト・資料
+│   ├── gen_synthetic_data.py       # identity 用の合成データ生成例
+│   ├── repackage_data_reference.py # 事前学習データのシャード生成（参考）
+│   ├── generate_logo.html
+│   ├── estimate_gpt3_core.ipynb    # GPT-3 CORE 推定ノートブック
+│   ├── scaling_analysis.ipynb      # スケーリング分析ノートブック
+│   ├── LEADERBOARD.md              # リーダーボードの解説/貢献方法
+│   ├── LOG.md                      # 開発ログ
+│   ├── nanochat.png
+│   └── scaling_laws_jan26.png
+└── tests/                          # テスト
+    ├── test_engine.py              # 推論エンジンのテスト
+    └── test_attention_fallback.py  # Attention フォールバックのテスト
+```
+
+以降では ★ を付けた 3 フォルダについて、各ファイルが何をしているかを詳しく見ていきます。
+
+---
+
 ## 1. `nanochat/` — コアライブラリ
 
 モデル・データ・学習・推論・評価のための再利用可能な部品群です。`scripts/` から import して使われます。
