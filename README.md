@@ -1,5 +1,7 @@
 # nanochat
 
+> 日本語版の README は [README.ja.md](README.ja.md) にあります。
+
 ![nanochat logo](dev/nanochat.png)
 ![scaling laws](dev/scaling_laws_jan26.png)
 
